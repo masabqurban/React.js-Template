@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-import { refreshSession, tokenStore } from "@/lib/api";
+import {
+  getAuthEpoch,
+  invalidateAuthSession,
+  isApiError,
+  onAuthFailure as registerApiAuthFailure,
+  refreshSession,
+  tokenStore,
+} from "@/lib/api";
 
 import { fetchMe, logout } from "./api/auth.api";
 import type { SessionUser } from "./schemas/auth.schema";
@@ -13,13 +20,29 @@ import type { SessionUser } from "./schemas/auth.schema";
 let user: SessionUser | null = null;
 let hydrating: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const authFailureListeners = new Set<() => void>();
 
-function setUser(next: SessionUser | null) {
+function applyUser(next: SessionUser | null) {
   user = next;
   listeners.forEach((listener) => {
     listener();
   });
 }
+
+function setUser(next: SessionUser | null) {
+  invalidateAuthSession();
+  hydrating = null;
+  applyUser(next);
+}
+
+registerApiAuthFailure(() => {
+  invalidateAuthSession();
+  hydrating = null;
+  applyUser(null);
+  authFailureListeners.forEach((listener) => {
+    listener();
+  });
+});
 
 /**
  * Restores the session after a page reload from the tab-scoped refresh
@@ -28,17 +51,31 @@ function setUser(next: SessionUser | null) {
  */
 function hydrate(): Promise<void> {
   if (user || !tokenStore.getRefresh()) return Promise.resolve();
-  hydrating ??= (async () => {
+  if (hydrating) return hydrating;
+
+  const epoch = getAuthEpoch();
+  const promise = (async () => {
     try {
-      if (await refreshSession()) setUser(await fetchMe());
-    } catch {
-      tokenStore.clear();
-      setUser(null);
+      const refreshed = await refreshSession();
+      if (!refreshed || epoch !== getAuthEpoch()) return;
+      const me = await fetchMe();
+      if (epoch !== getAuthEpoch()) return;
+      applyUser(me);
+    } catch (error) {
+      if (epoch !== getAuthEpoch()) return;
+      if (isApiError(error) && (error.status === 401 || error.status === 403)) {
+        tokenStore.clear();
+      }
+      applyUser(null);
     }
   })().finally(() => {
-    hydrating = null;
+    if (hydrating === promise) {
+      hydrating = null;
+    }
   });
-  return hydrating;
+
+  hydrating = promise;
+  return promise;
 }
 
 export const sessionStore = {
@@ -51,12 +88,20 @@ export const sessionStore = {
       listeners.delete(listener);
     };
   },
+  onAuthFailure: (listener: () => void) => {
+    authFailureListeners.add(listener);
+    return () => {
+      authFailureListeners.delete(listener);
+    };
+  },
   /** After a successful login, or when the user edits their own profile. */
   setUser,
   async signOut() {
+    invalidateAuthSession();
+    hydrating = null;
     const refreshToken = tokenStore.getRefresh();
     tokenStore.clear();
-    setUser(null);
+    applyUser(null);
     if (refreshToken) {
       // Best effort: the session is already gone locally.
       await logout(refreshToken).catch(() => undefined);

@@ -6,6 +6,8 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { sessionStore } from "@/features/auth";
+import { dashboardKeys } from "@/features/dashboard";
 import { api, dataEnvelope, paginatedEnvelope } from "@/lib/api";
 
 import {
@@ -66,7 +68,10 @@ export function useCreateUser() {
         })
       ).data,
     onSuccess: async (user) => {
-      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ]);
       toast.success(`${user.name} was added.`);
     },
   });
@@ -91,7 +96,18 @@ export function useUpdateUser() {
     onSuccess: async (user) => {
       // Write the fresh record straight into the detail cache, then refresh lists.
       queryClient.setQueryData(userKeys.detail(user.id), user);
-      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      if (user.id === sessionStore.get()?.id) {
+        sessionStore.setUser({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ]);
       toast.success("Changes saved.");
     },
   });
@@ -105,13 +121,29 @@ export function useDeleteUser() {
         schema: z.undefined(),
       }),
     onSuccess: async (_data, user) => {
-      // Mark the record stale without refetching: the detail page may still be
-      // mounted for a moment, and refetching a deleted user would flash a 404.
-      void queryClient.invalidateQueries({
+      // Remove the detail query when no screen is actively observing it; a
+      // mounted detail view removes it after navigating away so Suspense
+      // doesn't refetch the deleted record and flash a 404.
+      const detailQuery = queryClient.getQueryCache().find({
         queryKey: userKeys.detail(user.id),
-        refetchType: "none",
+        exact: true,
       });
-      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      if (detailQuery?.getObserversCount() === 0) {
+        queryClient.removeQueries({
+          queryKey: userKeys.detail(user.id),
+          exact: true,
+        });
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: userKeys.detail(user.id),
+          exact: true,
+          refetchType: "none",
+        });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: userKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ]);
       toast.success(`${user.name} was deleted.`);
     },
     onError: (error) => {

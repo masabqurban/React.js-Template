@@ -1,5 +1,6 @@
 // Public API of the dashboard feature.
 export {
+  dashboardKeys,
   dashboardSummaryQueryOptions,
   recentUsersQueryOptions,
 } from "./api/dashboard.queries";

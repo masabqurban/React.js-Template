@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { api, dataEnvelope, tokenStore } from "@/lib/api";
+import {
+  api,
+  dataEnvelope,
+  invalidateAuthSession,
+  tokenStore,
+} from "@/lib/api";
 
 import {
   loginResultSchema,
@@ -15,6 +20,7 @@ export async function login(values: LoginValues) {
     schema: dataEnvelope(loginResultSchema),
     body: values,
   });
+  invalidateAuthSession();
   tokenStore.setTokens(data);
   return data.user;
 }

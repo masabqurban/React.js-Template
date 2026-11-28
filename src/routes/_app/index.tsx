@@ -11,11 +11,8 @@ export const Route = createFileRoute("/_app/")({
   // Both requests start in parallel, before the page renders (no waterfall).
   loader: ({ context: { queryClient } }) =>
     Promise.all([
-      queryClient.query({
-        ...dashboardSummaryQueryOptions(),
-        staleTime: "static",
-      }),
-      queryClient.query({ ...recentUsersQueryOptions(), staleTime: "static" }),
+      queryClient.query(dashboardSummaryQueryOptions()),
+      queryClient.query(recentUsersQueryOptions()),
     ]),
   component: DashboardRoute,
 });

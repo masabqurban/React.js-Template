@@ -36,6 +36,7 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
 
 ENV API_ORIGIN=""
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY security-headers.conf.template /etc/nginx/templates/security-headers.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

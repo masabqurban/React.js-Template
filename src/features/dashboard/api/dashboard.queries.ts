@@ -23,10 +23,16 @@ export const dashboardSummarySchema = z.object({
 
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
 
+/** Query keys in one place, so mutations can invalidate dashboard stats cleanly. */
+export const dashboardKeys = {
+  all: ["dashboard"] as const,
+  summary: () => [...dashboardKeys.all, "summary"] as const,
+};
+
 /** `GET /dashboard/summary` */
 export function dashboardSummaryQueryOptions() {
   return queryOptions({
-    queryKey: ["dashboard", "summary"],
+    queryKey: dashboardKeys.summary(),
     queryFn: async ({ signal }) =>
       (
         await api.get("/dashboard/summary", {

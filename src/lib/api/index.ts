@@ -1,4 +1,10 @@
-export { api, refreshSession } from "./api-client";
+export {
+  api,
+  getAuthEpoch,
+  invalidateAuthSession,
+  onAuthFailure,
+  refreshSession,
+} from "./api-client";
 export { ApiError, isApiError, type ApiErrorCode } from "./api-error";
 export {
   createHttpClient,

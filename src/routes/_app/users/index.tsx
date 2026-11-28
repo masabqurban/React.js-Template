@@ -13,10 +13,7 @@ export const Route = createFileRoute("/_app/users/")({
   validateSearch: usersSearchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) =>
-    context.queryClient.query({
-      ...usersQueryOptions(deps),
-      staleTime: "static",
-    }),
+    context.queryClient.query(usersQueryOptions(deps)),
   component: UsersRoute,
 });
 

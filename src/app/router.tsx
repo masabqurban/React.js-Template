@@ -22,6 +22,14 @@ export const router = createRouter({
   defaultNotFoundComponent: RouteNotFound,
 });
 
+// Clear cached user data and re-run route guards if an active session expires mid-navigation.
+sessionStore.onAuthFailure(() => {
+  queryClient.clear();
+  if (router.state.matches.some((match) => match.routeId === "/_app")) {
+    void router.invalidate();
+  }
+});
+
 // Registers the router type globally: every <Link to>, params and search are type-checked.
 declare module "@tanstack/react-router" {
   // Declaration merging only works with interfaces.
