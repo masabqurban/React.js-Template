@@ -6,8 +6,15 @@ import type { Tokens } from "./schemas";
  * in sessionStorage: scoped to the tab and cleared when it closes, so a page
  * reload can restore the session.
  *
- * If your API can set an httpOnly refresh cookie, prefer that and drop the
- * sessionStorage part entirely.
+ * Duplicate-tab caveat: browsers copy `sessionStorage` when a user duplicates
+ * a tab. With single-use rotating refresh tokens on the server, both tabs
+ * start with the same refresh token; whichever tab refreshes second triggers
+ * reuse detection and revokes the token family (signing out the session).
+ *
+ * Recommended migration path: move refresh tokens to an API-managed
+ * `httpOnly; Secure; SameSite=Lax` cookie (with `credentials: "include"` on
+ * auth requests and appropriate CSRF protection), and drop `sessionStorage`
+ * from `tokenStore` entirely.
  */
 const REFRESH_KEY = "auth:refresh-token";
 

@@ -21,6 +21,43 @@ test("search and filters live in the URL", async ({ page }) => {
   await expect(
     page.getByRole("searchbox", { name: "Search users" }),
   ).toHaveValue("demo");
+
+  // Navigating back to /users clears the search input as well as the URL.
+  const openMenu = page.getByRole("button", { name: "Open menu" });
+  if (await openMenu.isVisible()) {
+    await openMenu.click();
+    await page
+      .getByRole("navigation", { name: "Mobile" })
+      .getByRole("link", { name: "Users", exact: true })
+      .click();
+  } else {
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Users", exact: true })
+      .click();
+  }
+  await expect(page).toHaveURL(/\/users$/);
+  await expect(
+    page.getByRole("searchbox", { name: "Search users" }),
+  ).toHaveValue("");
+});
+
+test("preserves numeric search queries like ?q=123", async ({ page }) => {
+  await page.goto("/users?q=123");
+  await expect(page).toHaveURL(/q=(?:123|%22123%22)/);
+  await expect(
+    page.getByRole("searchbox", { name: "Search users" }),
+  ).toHaveValue("123");
+});
+
+test("handles out-of-bounds pagination cleanly", async ({ page }) => {
+  await page.goto("/users?page=99");
+  await expect(page.getByText("Page out of range")).toBeVisible();
+  await expect(page.getByText(/Showing 0 of/)).toBeVisible();
+
+  await page.getByRole("button", { name: /Go to page/ }).click();
+  await expect(page).toHaveURL(/page=\d+/);
+  await expect(page.getByText("Page out of range")).toBeHidden();
 });
 
 test("paginates through the list", async ({ page }) => {

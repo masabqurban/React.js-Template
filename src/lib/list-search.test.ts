@@ -2,11 +2,22 @@ import { enumFilter, listSearchSchema, mergeSearch } from "./list-search";
 
 describe("listSearchSchema", () => {
   it("drops invalid values instead of failing the route", () => {
-    expect(listSearchSchema.parse({ page: -3, q: 42 })).toEqual({});
+    expect(
+      listSearchSchema.parse({
+        page: -3,
+        q: { invalid: true },
+      }),
+    ).toEqual({});
     expect(listSearchSchema.parse({ page: 2, q: "jane" })).toEqual({
       page: 2,
       q: "jane",
     });
+  });
+
+  it("coerces primitive numbers and booleans for q", () => {
+    expect(listSearchSchema.parse({ q: 123 })).toEqual({ q: "123" });
+    expect(listSearchSchema.parse({ q: true })).toEqual({ q: "true" });
+    expect(listSearchSchema.parse({ q: Number.NaN })).toEqual({});
   });
 
   it("ignores unknown enum filter values", () => {

@@ -63,7 +63,7 @@ export function refreshSession(): Promise<boolean> {
 
     try {
       // A separate client without onUnauthorized, so a failing refresh can't recurse.
-      const { data } = await bareClient.post("/auth/refresh", {
+      const { data } = await publicApi.post("/auth/refresh", {
         schema: dataEnvelope(tokensSchema),
         body: { refreshToken },
       });
@@ -88,7 +88,8 @@ export function refreshSession(): Promise<boolean> {
   return promise;
 }
 
-const bareClient = createHttpClient({ baseUrl: apiBaseUrl });
+/** Unauthenticated client (no Authorization header or 401 refresh retry) for login, logout, and refresh. */
+export const publicApi = createHttpClient({ baseUrl: apiBaseUrl });
 
 /** The single client every feature uses to call the API. */
 export const api = createHttpClient({

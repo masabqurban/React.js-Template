@@ -3,6 +3,7 @@ export {
   getAuthEpoch,
   invalidateAuthSession,
   onAuthFailure,
+  publicApi,
   refreshSession,
 } from "./api-client";
 export { ApiError, isApiError, type ApiErrorCode } from "./api-error";

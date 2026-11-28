@@ -154,10 +154,12 @@ e2e/                        Playwright: auth, users CRUD, settings, accessibilit
 | Concern       | Approach                                                                                                                                       |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Access token  | Memory only, never in `localStorage`                                                                                                           |
-| Refresh token | `sessionStorage`: scoped to the tab, restores the session after a reload. Prefer an httpOnly cookie if your API supports one                   |
+| Refresh token | `sessionStorage`: scoped to the tab, restores the session after a reload. See the duplicate-tab caveat and cookie migration note below         |
 | Expired token | The client refreshes once on 401 and retries. Concurrent 401s share a single refresh call                                                      |
 | Guards        | `beforeLoad` in `_app.tsx` redirects to `/login?redirect=…`. The redirect target is checked by `safeRedirectPath`, which blocks open redirects |
 | Sign-out      | Revokes the token, clears the session and empties the query cache, so the next user of the device sees nothing                                 |
+
+> **Duplicate-tab caveat & cookie migration path:** Browsers clone `sessionStorage` when a user duplicates a tab. If your backend enforces single-use rotating refresh tokens, both tabs initially share the same refresh token—whichever tab refreshes second will trigger reuse detection and revoke the session. For production deployments with single-use refresh tokens, migrate the refresh token to an API-managed `httpOnly; Secure; SameSite=Lax` cookie (`credentials: "include"` on refresh/logout) and remove `sessionStorage` from `src/lib/api/token-store.ts`.
 
 Route guards only control the UI. Your API must authorise every request itself.
 

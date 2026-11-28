@@ -48,15 +48,46 @@ export function buildUrl(
   return url;
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(
+  response: Response,
+  signal: AbortSignal,
+): Promise<unknown> {
   if (response.status === 204) return undefined;
-  const text = await response.text();
-  if (!text) return undefined;
+  signal.throwIfAborted();
+
+  let onAbort: (() => void) | undefined;
+  const abortPromise = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      void response.body?.cancel(signal.reason).catch(() => undefined);
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("The operation was aborted.", "AbortError"),
+      );
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
   try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return text;
+    const text = await Promise.race([response.text(), abortPromise]);
+    if (!text) return undefined;
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return text;
+    }
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
   }
+}
+
+function isNamedError(error: unknown, name: string): error is Error {
+  return (
+    (error instanceof Error || error instanceof DOMException) &&
+    error.name === name
+  );
 }
 
 /** Accepts `{ message, code }` and `{ error: { message, code, details } }` error bodies. */
@@ -108,6 +139,7 @@ export function createHttpClient(config: HttpClientConfig) {
     }
 
     let response: Response;
+    let data: unknown;
     try {
       response = await fetch(buildUrl(config.baseUrl, path, options.query), {
         method,
@@ -115,8 +147,9 @@ export function createHttpClient(config: HttpClientConfig) {
         body,
         signal,
       });
+      data = await readBody(response, signal);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "TimeoutError") {
+      if (isNamedError(error, "TimeoutError")) {
         throw new ApiError(
           `Request timed out after ${timeoutMs}ms`,
           0,
@@ -124,17 +157,19 @@ export function createHttpClient(config: HttpClientConfig) {
         );
       }
       // Caller-initiated aborts (TanStack Query cancelling a stale request) propagate untouched.
-      if (error instanceof DOMException && error.name === "AbortError")
-        throw error;
+      if (isNamedError(error, "AbortError")) throw error;
       throw new ApiError("Network request failed", 0, "NETWORK_ERROR", error);
     }
 
-    const data = await readBody(response);
-
     if (!response.ok) {
       if (response.status === 401 && config.onUnauthorized && !retried) {
-        if (await config.onUnauthorized())
+        if (options.signal?.aborted) {
+          options.signal.throwIfAborted();
+        }
+        if (await config.onUnauthorized()) {
+          options.signal?.throwIfAborted();
           return request(method, path, options, true);
+        }
       }
       throw toApiError(response, data);
     }

@@ -7,9 +7,22 @@ import { z } from "zod";
  * `.catch()` turns a hand-edited, invalid value into the default instead of
  * an error page.
  */
+const searchText = z
+  .preprocess((value) => {
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? String(value) : undefined;
+    }
+    if (typeof value === "boolean") {
+      return String(value);
+    }
+    return value;
+  }, z.string().max(100))
+  .optional()
+  .catch(undefined);
+
 export const listSearchSchema = z.object({
   page: z.number().int().min(1).optional().catch(undefined),
-  q: z.string().max(100).optional().catch(undefined),
+  q: searchText,
 });
 
 export type ListSearch = z.infer<typeof listSearchSchema>;

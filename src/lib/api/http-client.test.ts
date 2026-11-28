@@ -87,4 +87,84 @@ describe("createHttpClient", () => {
       code: "NOT_CONFIGURED",
     });
   });
+
+  it("normalizes body stream timeouts into ApiError(TIMEOUT)", async () => {
+    server.use(
+      http.get(
+        `${BASE}/slow-stream`,
+        () =>
+          new HttpResponse(
+            new ReadableStream({
+              start() {
+                // Intentionally never enqueue or close to simulate a stalled stream.
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+
+    const error: unknown = await client
+      .get("/slow-stream", { schema: itemSchema, timeoutMs: 25 })
+      .catch((e: unknown) => e);
+
+    expect(isApiError(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: "TIMEOUT",
+      status: 0,
+    });
+  });
+
+  it("propagates caller AbortError during body streaming", async () => {
+    const controller = new AbortController();
+    server.use(
+      http.get(
+        `${BASE}/slow-stream`,
+        () =>
+          new HttpResponse(
+            new ReadableStream({
+              start() {
+                setTimeout(() => controller.abort(), 10);
+              },
+            }),
+            { status: 200 },
+          ),
+      ),
+    );
+
+    const error: unknown = await client
+      .get("/slow-stream", { schema: itemSchema, signal: controller.signal })
+      .catch((e: unknown) => e);
+
+    expect(isApiError(error)).toBe(false);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).name).toBe("AbortError");
+  });
+
+  it("does not retry a 401 when the caller aborts during onUnauthorized", async () => {
+    const controller = new AbortController();
+    let itemCalls = 0;
+    const onUnauthorized = vi.fn(() => {
+      controller.abort();
+      return Promise.resolve(true);
+    });
+    const authed = createHttpClient({
+      baseUrl: BASE,
+      onUnauthorized,
+    });
+    server.use(
+      http.get(`${BASE}/item`, () => {
+        itemCalls += 1;
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+
+    const error: unknown = await authed
+      .get("/item", { schema: itemSchema, signal: controller.signal })
+      .catch((e: unknown) => e);
+
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(itemCalls).toBe(1);
+    expect((error as Error).name).toBe("AbortError");
+  });
 });

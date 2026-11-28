@@ -35,10 +35,10 @@ function LoginPage() {
       <Logo />
       <LoginForm
         onSuccess={() => {
-          // Re-run guards with the new session, then continue where the user was going.
-          void router
-            .invalidate()
-            .then(() => router.history.push(safeRedirectPath(redirectTo)));
+          void router.navigate({
+            href: safeRedirectPath(redirectTo),
+            replace: true,
+          });
         }}
       />
     </main>

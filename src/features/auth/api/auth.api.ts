@@ -4,6 +4,7 @@ import {
   api,
   dataEnvelope,
   invalidateAuthSession,
+  publicApi,
   tokenStore,
 } from "@/lib/api";
 
@@ -16,7 +17,7 @@ import {
 
 /** `POST /auth/login`: email + password → tokens + user. */
 export async function login(values: LoginValues) {
-  const { data } = await api.post("/auth/login", {
+  const { data } = await publicApi.post("/auth/login", {
     schema: dataEnvelope(loginResultSchema),
     body: values,
   });
@@ -44,7 +45,7 @@ export async function updateMe(values: ProfileValues) {
 
 /** `POST /auth/logout`: revoke the refresh token on the server. */
 export async function logout(refreshToken: string) {
-  await api.post("/auth/logout", {
+  await publicApi.post("/auth/logout", {
     schema: z.undefined(),
     body: { refreshToken },
   });

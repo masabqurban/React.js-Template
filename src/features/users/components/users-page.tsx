@@ -60,6 +60,13 @@ export function UsersPage({
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<User | undefined>();
   const [deleting, setDeleting] = useState<User | null>(null);
+  const urlQuery = search.q ?? "";
+  const [queryInput, setQueryInput] = useState(urlQuery);
+  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
+  if (urlQuery !== prevUrlQuery) {
+    setPrevUrlQuery(urlQuery);
+    setQueryInput(urlQuery);
+  }
   const debouncedSearch = useDebouncedCallback((q: string) =>
     onSearchChange({ q }),
   );
@@ -70,6 +77,8 @@ export function UsersPage({
   };
 
   const hasFilters = Boolean(search.q ?? search.role ?? search.status);
+  const isOutOfRange =
+    data.meta.total > 0 && data.meta.page > data.meta.totalPages;
 
   return (
     <div className="grid gap-6 *:min-w-0">
@@ -103,8 +112,12 @@ export function UsersPage({
               id="user-search"
               type="search"
               placeholder="Search by name or email…"
-              defaultValue={search.q ?? ""}
-              onChange={(event) => debouncedSearch(event.target.value)}
+              value={queryInput}
+              onChange={(event) => {
+                const next = event.target.value;
+                setQueryInput(next);
+                debouncedSearch(next);
+              }}
               className="ps-9"
             />
           </div>
@@ -154,7 +167,22 @@ export function UsersPage({
           </div>
         </div>
 
-        {data.data.length === 0 ? (
+        {isOutOfRange ? (
+          <EmptyState
+            icon={UserX}
+            title="Page out of range"
+            description={`Page ${data.meta.page} is past the end of the list (${data.meta.totalPages} ${data.meta.totalPages === 1 ? "page" : "pages"} total).`}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onSearchChange({ page: data.meta.totalPages })}
+              >
+                Go to page {data.meta.totalPages}
+              </Button>
+            }
+          />
+        ) : data.data.length === 0 ? (
           <EmptyState
             icon={UserX}
             title="No users found"

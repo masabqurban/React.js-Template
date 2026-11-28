@@ -68,9 +68,9 @@ export default defineConfig(({ mode }) => {
     server: { port: 5173 },
     preview: { port: 4173, headers: createSecurityHeaders(apiOrigin) },
     build: {
-      // Source maps help debug production errors; serve them only to your error
-      // tracker if you prefer not to expose the original source.
-      sourcemap: true,
+      // Emit source maps for error trackers without embedding sourceMappingURL
+      // comments in production bundles, keeping original source private.
+      sourcemap: "hidden",
     },
   };
 });
