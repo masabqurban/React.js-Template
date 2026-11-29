@@ -1,7 +1,12 @@
 import { Loader2 } from "lucide-react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 
 import { useDeleteUser } from "../api/users.queries";
 import type { User } from "../schemas/user.schema";
@@ -21,9 +26,8 @@ export function DeleteUserDialog({
   const deleteUser = useDeleteUser();
 
   return (
-    <Dialog open={user !== null} onOpenChange={onOpenChange}>
-      <DialogContent
-        role="alertdialog"
+    <AlertDialog open={user !== null} onOpenChange={onOpenChange}>
+      <AlertDialogContent
         title="Delete user?"
         description={
           user ? (
@@ -35,29 +39,35 @@ export function DeleteUserDialog({
         }
       >
         <div className="flex justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
-          </DialogClose>
-          <Button
-            variant="destructive"
-            disabled={deleteUser.isPending}
-            onClick={() => {
-              if (!user) return;
-              deleteUser.mutate(user, {
-                onSuccess: () => {
-                  onOpenChange(false);
-                  onDeleted?.();
-                },
-              });
-            }}
-          >
-            {deleteUser.isPending ? (
-              <Loader2 aria-hidden className="animate-spin" />
-            ) : null}
-            Delete user
-          </Button>
+          <AlertDialogCancel asChild>
+            <Button variant="secondary" disabled={deleteUser.isPending}>
+              Cancel
+            </Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button
+              variant="destructive"
+              disabled={deleteUser.isPending}
+              onClick={(event) => {
+                // Keep the dialog open while the mutation runs; onSuccess closes it.
+                event.preventDefault();
+                if (!user) return;
+                deleteUser.mutate(user, {
+                  onSuccess: () => {
+                    onOpenChange(false);
+                    onDeleted?.();
+                  },
+                });
+              }}
+            >
+              {deleteUser.isPending ? (
+                <Loader2 aria-hidden className="animate-spin" />
+              ) : null}
+              Delete user
+            </Button>
+          </AlertDialogAction>
         </div>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

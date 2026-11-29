@@ -1,10 +1,12 @@
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 function resolveApiOrigin(rawUrl: string | undefined): string {
   if (!rawUrl) return "";
@@ -48,9 +50,31 @@ function createSecurityHeaders(apiOrigin: string) {
   };
 }
 
+/**
+ * `public/mockServiceWorker.js` is needed when mocks run in the browser, but
+ * should not ship in `dist/` when a production build disables mocks.
+ */
+function stripMockWorkerPlugin(mocksEnabled: boolean): Plugin | null {
+  if (mocksEnabled) return null;
+  let outDir = "dist";
+  return {
+    name: "strip-mock-service-worker",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    async closeBundle() {
+      await rm(resolve(outDir, "mockServiceWorker.js"), { force: true });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const apiOrigin = resolveApiOrigin(env.VITE_API_URL);
+  const mocksEnabled =
+    env.VITE_ENABLE_MOCKS !== "false" &&
+    (!env.VITE_API_URL || env.VITE_ENABLE_MOCKS === "true");
 
   return {
     plugins: [
@@ -61,6 +85,7 @@ export default defineConfig(({ mode }) => {
       // React Compiler: automatic memoization, so no hand-written useMemo/useCallback.
       babel({ presets: [reactCompilerPreset()] }),
       tailwindcss(),
+      stripMockWorkerPlugin(mocksEnabled),
     ],
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

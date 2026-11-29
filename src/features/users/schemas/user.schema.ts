@@ -23,7 +23,11 @@ export const userFormSchema = z.object({
     .trim()
     .min(2, "Name must be at least 2 characters.")
     .max(100),
-  email: z.email("Enter a valid email address.").trim().toLowerCase(),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Enter a valid email address.")),
   role: z.enum(userRoles, "Choose a role."),
   status: z.enum(userStatuses, "Choose a status."),
 });

@@ -16,7 +16,11 @@ export const loginResultSchema = tokensSchema.extend({
 
 /** Login form. Server errors (wrong password) are handled separately from these field rules. */
 export const loginSchema = z.object({
-  email: z.email("Enter a valid email address.").trim().toLowerCase(),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Enter a valid email address.")),
   password: z.string().min(1, "Enter your password."),
 });
 
@@ -26,7 +30,11 @@ export const profileSchema = z.object({
     .trim()
     .min(2, "Name must be at least 2 characters.")
     .max(100),
-  email: z.email("Enter a valid email address.").trim().toLowerCase(),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email("Enter a valid email address.")),
 });
 
 export type SessionUser = z.infer<typeof sessionUserSchema>;

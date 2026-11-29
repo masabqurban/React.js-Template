@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { LogOut, Menu, Settings } from "lucide-react";
+import { LogOut, Menu, Settings, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -88,12 +88,23 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
               <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
               <DialogPrimitive.Content
                 aria-describedby={undefined}
-                className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-6 border-e border-border bg-card p-4 shadow-xl lg:hidden"
+                className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-6 border-e border-border bg-card p-4 shadow-xl lg:hidden"
               >
                 <DialogPrimitive.Title className="sr-only">
                   Menu
                 </DialogPrimitive.Title>
-                <Logo />
+                <div className="flex items-center justify-between gap-2">
+                  <Logo />
+                  <DialogPrimitive.Close asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Close navigation"
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </DialogPrimitive.Close>
+                </div>
                 <nav aria-label="Mobile">
                   <NavLinks onNavigate={() => setMenuOpen(false)} />
                 </nav>
@@ -116,9 +127,9 @@ export function AppShell({ user, onSignOut, children }: AppShellProps) {
                   >
                     {initials(user.name)}
                   </span>
-                  <span className="hidden text-sm font-medium sm:inline">
+                  <span className="sr-only sm:not-sr-only sm:text-sm sm:font-medium">
                     {user.name}
-                  </span>
+                  </span>{" "}
                   <span className="sr-only">account menu</span>
                 </Button>
               </DropdownMenuTrigger>

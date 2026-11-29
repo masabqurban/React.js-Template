@@ -167,11 +167,11 @@ Route guards only control the UI. Your API must authorise every request itself.
 
 `src/mocks/` is a small REST backend built on [Mock Service Worker](https://mswjs.io): a seeded in-memory database and handlers for `/auth/*`, `/me`, `/dashboard/summary` and `/users`, with simulated latency, validation errors (`EMAIL_TAKEN`) and expiring tokens.
 
-- **Browser:** loaded with a dynamic import only when mocks are enabled, so it never reaches production bundles that use a real API.
+- **Browser:** loaded with a dynamic import only when mocks are enabled, and `vite.config.ts` strips `dist/mockServiceWorker.js` from production builds whenever mocks are off (`VITE_ENABLE_MOCKS=false` or `VITE_API_URL` is set without `VITE_ENABLE_MOCKS=true`).
 - **Vitest:** the same handlers run in Node (`src/mocks/node.ts`), so component tests exercise the real HTTP client.
 - **Contract boundary:** the mocks never import frontend code. The UI validates mock responses exactly as it would real ones.
 
-**Going live:** set `VITE_API_URL` (e.g. `http://localhost:4000/api/v1` for the companion [Node.js Template](https://github.com/masabqurban/Node.js-Template)). Mocks switch off automatically, and the `/api/v1/*` paths in each feature's `api/` folder are the endpoints your backend needs to implement.
+**Going live:** set `VITE_API_URL` (e.g. `http://localhost:4000/api/v1` for the companion [Node.js Template](https://github.com/masabqurban/Node.js-Template)). Mocks switch off automatically (so `mockServiceWorker.js` is omitted from `dist/`), and the `/api/v1/*` paths in each feature's `api/` folder are the endpoints your backend needs to implement.
 
 ## Performance
 
@@ -183,36 +183,37 @@ Route guards only control the UI. Your API must authorise every request itself.
 
 ## Security
 
-| Measure                                                                                       | Where                                                  |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Strict CSP: `script-src 'self'` with no inline scripts (the theme script is an external file) | `vite.config.ts`, `nginx.conf.template`, `vercel.json` |
-| HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`             | same                                                   |
-| The production build runs under these headers in the e2e suite, so a CSP regression fails CI  | `playwright.config.ts` → `vite preview`                |
-| Validated, public-only env vars (no secrets in `VITE_*`)                                      | `src/config/env.ts`                                    |
-| Tokens out of `localStorage`, open-redirect protection, cache cleared on sign-out             | `src/lib/api`, `src/lib/safe-redirect.ts`              |
-| Production dependency audit in CI, weekly Dependabot updates                                  | `.github/`                                             |
+| Measure                                                                                       | Where                                                                                    |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Strict CSP: `script-src 'self'` with no inline scripts (the theme script is an external file) | `vite.config.ts`, `nginx.conf.template`, `security-headers.conf.template`, `vercel.json` |
+| HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`             | same                                                                                     |
+| The production build runs under these headers in the e2e suite, so a CSP regression fails CI  | `playwright.config.ts` → `vite preview`                                                  |
+| Hidden source maps (`sourcemap: "hidden"`) keep `.ts` sources private in static hosting       | `vite.config.ts`                                                                         |
+| Validated, public-only env vars (no secrets in `VITE_*`)                                      | `src/config/env.ts`                                                                      |
+| Tokens out of `localStorage`, open-redirect protection, cache cleared on sign-out             | `src/lib/api`, `src/lib/safe-redirect.ts`                                                |
+| Production dependency audit in CI, weekly Dependabot updates                                  | `.github/`                                                                               |
 
 ## Accessibility
 
 - A skip link, landmark regions and a document title on every screen (React 19 `<title>`).
 - Labels, hints and errors linked to inputs (`FormField` sets `aria-invalid` and `aria-describedby`).
-- Radix dialogs and menus handle focus trapping, Escape and keyboard navigation.
+- Radix dialogs, alert dialogs, and menus handle focus trapping, Escape and keyboard navigation.
 - Visible focus rings, reduced-motion support, and colour tokens checked for contrast in both themes.
-- [axe-core](https://github.com/dequelabs/axe-core) runs against every screen in **light and dark mode** and fails on serious or critical WCAG 2.2 AA issues.
+- [axe-core](https://github.com/dequelabs/axe-core) runs against every screen, open menus/dialogs, and the mobile drawer in **light and dark mode** and fails on serious or critical WCAG 2.2 AA issues.
 
 ## Testing
 
 ```bash
-npm run test       # Vitest: HTTP client, URL state, formatting, login and user forms
+npm run test       # Vitest: HTTP client, URL state, formatting, schemas, login and user forms
 npm run build
 npm run test:e2e   # Playwright: desktop + mobile against the production build
 ```
 
-Component tests render real features against the MSW handlers, with no mocking of modules. End-to-end tests cover guarded redirects, session restore, sign-out, URL-driven filters, pagination, the full create/edit/delete flow, validation, 404s, theme persistence and accessibility.
+Component tests render real features against the MSW handlers, with no mocking of modules. End-to-end tests cover guarded redirects, session restore, sign-out, URL-driven filters, pagination, the full create/edit/delete flow, validation, 404s, theme persistence, mobile drawer navigation, and accessibility.
 
 ## Deployment
 
-**Vercel / Netlify / any static host:** run `npm run build` and serve `dist/`. Every route must fall back to `index.html` (`vercel.json` already does this). If `VITE_API_URL` points to another origin, add that origin to `connect-src` in `vercel.json` (by default `vercel.json` sets `connect-src 'self'`; `vite preview` adds `VITE_API_URL`'s origin automatically).
+**Vercel / Netlify / any static host:** run `npm run build` and serve `dist/`. Every route must fall back to `index.html` (`vercel.json` already does this). If `VITE_API_URL` points to another origin, add that origin to `connect-src` in `vercel.json` (by default `vercel.json` sets `connect-src 'self'`; `vite preview` adds `VITE_API_URL`'s origin automatically). Setting `VITE_API_URL` or `VITE_ENABLE_MOCKS=false` at build time automatically omits `public/mockServiceWorker.js` from `dist/`.
 
 **Docker:**
 
@@ -221,7 +222,7 @@ docker build -t reactjs-template --build-arg VITE_API_URL=https://api.example.co
 docker run -p 8080:8080 -e API_ORIGIN=https://api.example.com reactjs-template
 ```
 
-The image serves the build with unprivileged nginx on port 8080, includes a `/healthz` check, and adds `API_ORIGIN` to the CSP `connect-src` at startup.
+The image serves the build with unprivileged nginx (`nginx.conf.template` and `security-headers.conf.template`) on port 8080, includes a `/healthz` check, omits `mockServiceWorker.js` when `VITE_API_URL` or `VITE_ENABLE_MOCKS=false` is passed at build time, and adds `API_ORIGIN` to the CSP `connect-src` at startup.
 
 ### Environment variables
 
